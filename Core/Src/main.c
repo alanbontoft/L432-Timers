@@ -59,19 +59,10 @@ const osThreadAttr_t LedTask_attributes = {
   .stack_size = 128 * 4,
   .priority = (osPriority_t) osPriorityLow,
 };
-/* Definitions for ledTimer */
-osTimerId_t ledTimerHandle;
-const osTimerAttr_t ledTimer_attributes = {
-  .name = "ledTimer"
-};
-/* Definitions for ledSem */
-osSemaphoreId_t ledSemHandle;
-const osSemaphoreAttr_t ledSem_attributes = {
-  .name = "ledSem"
-};
 /* USER CODE BEGIN PV */
 uint32_t pulses_remaining;
-uint16_t pulse_width = 75;
+uint16_t pulse_width = 2;
+uint8_t counter = 5;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -81,7 +72,6 @@ static void MX_USART2_UART_Init(void);
 static void MX_TIM1_Init(void);
 void StartDefaultTask(void *argument);
 void LedTaskProc(void *argument);
-void LedTimerProc(void *argument);
 
 /* USER CODE BEGIN PFP */
 /* USER CODE END PFP */
@@ -124,7 +114,7 @@ int main(void)
   MX_TIM1_Init();
   /* USER CODE BEGIN 2 */
   // HAL_TIM_Base_Start_IT(&htim6);
-  __HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_1, pulse_width - 1);
+
   /* USER CODE END 2 */
 
   /* Init scheduler */
@@ -134,17 +124,9 @@ int main(void)
   /* add mutexes, ... */
   /* USER CODE END RTOS_MUTEX */
 
-  /* Create the semaphores(s) */
-  /* creation of ledSem */
-  ledSemHandle = osSemaphoreNew(1, 1, &ledSem_attributes);
-
   /* USER CODE BEGIN RTOS_SEMAPHORES */
   /* add semaphores, ... */
   /* USER CODE END RTOS_SEMAPHORES */
-
-  /* Create the timer(s) */
-  /* creation of ledTimer */
-  ledTimerHandle = osTimerNew(LedTimerProc, osTimerPeriodic, NULL, &ledTimer_attributes);
 
   /* USER CODE BEGIN RTOS_TIMERS */
   /* start timers, add new ones, ... */
@@ -268,7 +250,7 @@ static void MX_TIM1_Init(void)
 
   /* USER CODE END TIM1_Init 1 */
   htim1.Instance = TIM1;
-  htim1.Init.Prescaler = 32 - 1;
+  htim1.Init.Prescaler = 3200 - 1;
   htim1.Init.CounterMode = TIM_COUNTERMODE_UP;
   htim1.Init.Period = 65535;
   htim1.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
@@ -379,7 +361,17 @@ static void MX_GPIO_Init(void)
   __HAL_RCC_GPIOB_CLK_ENABLE();
 
   /*Configure GPIO pin Output Level */
+  HAL_GPIO_WritePin(PULSES_GPIO_Port, PULSES_Pin, GPIO_PIN_RESET);
+
+  /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(LD3_GPIO_Port, LD3_Pin, GPIO_PIN_RESET);
+
+  /*Configure GPIO pin : PULSES_Pin */
+  GPIO_InitStruct.Pin = PULSES_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+  HAL_GPIO_Init(PULSES_GPIO_Port, &GPIO_InitStruct);
 
   /*Configure GPIO pin : LD3_Pin */
   GPIO_InitStruct.Pin = LD3_Pin;
@@ -402,7 +394,7 @@ void HAL_TIM_OC_DelayElapsedCallback (TIM_HandleTypeDef * htim)
 	{
 
 
-		HAL_GPIO_TogglePin(LD3_GPIO_Port, LD3_Pin);
+		HAL_GPIO_TogglePin(PULSES_GPIO_Port, PULSES_Pin);
 
 		pulses_remaining--;
 
@@ -416,6 +408,21 @@ void HAL_TIM_OC_DelayElapsedCallback (TIM_HandleTypeDef * htim)
 			__HAL_TIM_GET_COMPARE(&htim1, TIM_CHANNEL_1) + pulse_width);
 
 	}
+}
+
+void startTimer(uint8_t numpulses)
+{
+	// set number of pulses
+	pulses_remaining = 2 * numpulses;
+
+	// set starting CCR value
+	__HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_1, pulse_width - 1);
+
+	// reset counter
+	__HAL_TIM_SET_COUNTER(&htim1, 0);
+
+	// start interrupt
+	HAL_TIM_OC_Start_IT(&htim1, TIM_CHANNEL_1);
 }
 
 /* USER CODE END 4 */
@@ -434,15 +441,10 @@ void StartDefaultTask(void *argument)
   for(;;)
   {
 
-	  pulses_remaining = 2 * 6;
-	  HAL_TIM_OC_Start_IT(&htim1, TIM_CHANNEL_1);
+	  // start pulse train
+	  startTimer(counter);
 
 	  osDelay(200);
-
-// 	  pulse_width += 5;
-//	  __HAL_TIM_SET_COMPARE(&htim16, TIM_CHANNEL_1, pulse_width - 1);
-
-
   }
   /* USER CODE END 5 */
 }
@@ -460,18 +462,11 @@ void LedTaskProc(void *argument)
   /* Infinite loop */
 	while(true)
 	{
-		osDelay(1);
+		HAL_GPIO_TogglePin(LD3_GPIO_Port, LD3_Pin);
+		osDelay(500);
 	}
 
   /* USER CODE END LedTaskProc */
-}
-
-/* LedTimerProc function */
-void LedTimerProc(void *argument)
-{
-  /* USER CODE BEGIN LedTimerProc */
-	HAL_GPIO_TogglePin(LD3_GPIO_Port, LD3_Pin);
-  /* USER CODE END LedTimerProc */
 }
 
 /**
