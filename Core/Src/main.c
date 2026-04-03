@@ -41,7 +41,7 @@
 /* USER CODE END PM */
 
 /* Private variables ---------------------------------------------------------*/
-TIM_HandleTypeDef htim16;
+TIM_HandleTypeDef htim1;
 
 UART_HandleTypeDef huart2;
 
@@ -71,14 +71,14 @@ const osSemaphoreAttr_t ledSem_attributes = {
 };
 /* USER CODE BEGIN PV */
 uint32_t pulses_remaining;
-uint16_t pulse_width = 50;
+uint16_t pulse_width = 75;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
 static void MX_GPIO_Init(void);
 static void MX_USART2_UART_Init(void);
-static void MX_TIM16_Init(void);
+static void MX_TIM1_Init(void);
 void StartDefaultTask(void *argument);
 void LedTaskProc(void *argument);
 void LedTimerProc(void *argument);
@@ -121,10 +121,10 @@ int main(void)
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
   MX_USART2_UART_Init();
-  MX_TIM16_Init();
+  MX_TIM1_Init();
   /* USER CODE BEGIN 2 */
   // HAL_TIM_Base_Start_IT(&htim6);
-  __HAL_TIM_SET_COMPARE(&htim16, TIM_CHANNEL_1, pulse_width - 1);
+  __HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_1, pulse_width - 1);
   /* USER CODE END 2 */
 
   /* Init scheduler */
@@ -248,46 +248,60 @@ void SystemClock_Config(void)
 }
 
 /**
-  * @brief TIM16 Initialization Function
+  * @brief TIM1 Initialization Function
   * @param None
   * @retval None
   */
-static void MX_TIM16_Init(void)
+static void MX_TIM1_Init(void)
 {
 
-  /* USER CODE BEGIN TIM16_Init 0 */
+  /* USER CODE BEGIN TIM1_Init 0 */
 
-  /* USER CODE END TIM16_Init 0 */
+  /* USER CODE END TIM1_Init 0 */
 
+  TIM_ClockConfigTypeDef sClockSourceConfig = {0};
+  TIM_MasterConfigTypeDef sMasterConfig = {0};
   TIM_OC_InitTypeDef sConfigOC = {0};
   TIM_BreakDeadTimeConfigTypeDef sBreakDeadTimeConfig = {0};
 
-  /* USER CODE BEGIN TIM16_Init 1 */
+  /* USER CODE BEGIN TIM1_Init 1 */
 
-  /* USER CODE END TIM16_Init 1 */
-  htim16.Instance = TIM16;
-  htim16.Init.Prescaler = 32 - 1;
-  htim16.Init.CounterMode = TIM_COUNTERMODE_UP;
-  htim16.Init.Period = 65536 - 1;
-  htim16.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
-  htim16.Init.RepetitionCounter = 0;
-  htim16.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_DISABLE;
-  if (HAL_TIM_Base_Init(&htim16) != HAL_OK)
+  /* USER CODE END TIM1_Init 1 */
+  htim1.Instance = TIM1;
+  htim1.Init.Prescaler = 32 - 1;
+  htim1.Init.CounterMode = TIM_COUNTERMODE_UP;
+  htim1.Init.Period = 65535;
+  htim1.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
+  htim1.Init.RepetitionCounter = 0;
+  htim1.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_DISABLE;
+  if (HAL_TIM_Base_Init(&htim1) != HAL_OK)
   {
     Error_Handler();
   }
-  if (HAL_TIM_OC_Init(&htim16) != HAL_OK)
+  sClockSourceConfig.ClockSource = TIM_CLOCKSOURCE_INTERNAL;
+  if (HAL_TIM_ConfigClockSource(&htim1, &sClockSourceConfig) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  if (HAL_TIM_OC_Init(&htim1) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  sMasterConfig.MasterOutputTrigger = TIM_TRGO_RESET;
+  sMasterConfig.MasterOutputTrigger2 = TIM_TRGO2_RESET;
+  sMasterConfig.MasterSlaveMode = TIM_MASTERSLAVEMODE_DISABLE;
+  if (HAL_TIMEx_MasterConfigSynchronization(&htim1, &sMasterConfig) != HAL_OK)
   {
     Error_Handler();
   }
   sConfigOC.OCMode = TIM_OCMODE_TOGGLE;
-  sConfigOC.Pulse = 50 - 1;
+  sConfigOC.Pulse = 100 - 1;
   sConfigOC.OCPolarity = TIM_OCPOLARITY_HIGH;
   sConfigOC.OCNPolarity = TIM_OCNPOLARITY_HIGH;
   sConfigOC.OCFastMode = TIM_OCFAST_DISABLE;
   sConfigOC.OCIdleState = TIM_OCIDLESTATE_RESET;
   sConfigOC.OCNIdleState = TIM_OCNIDLESTATE_RESET;
-  if (HAL_TIM_OC_ConfigChannel(&htim16, &sConfigOC, TIM_CHANNEL_1) != HAL_OK)
+  if (HAL_TIM_OC_ConfigChannel(&htim1, &sConfigOC, TIM_CHANNEL_1) != HAL_OK)
   {
     Error_Handler();
   }
@@ -297,14 +311,18 @@ static void MX_TIM16_Init(void)
   sBreakDeadTimeConfig.DeadTime = 0;
   sBreakDeadTimeConfig.BreakState = TIM_BREAK_DISABLE;
   sBreakDeadTimeConfig.BreakPolarity = TIM_BREAKPOLARITY_HIGH;
+  sBreakDeadTimeConfig.BreakFilter = 0;
+  sBreakDeadTimeConfig.Break2State = TIM_BREAK2_DISABLE;
+  sBreakDeadTimeConfig.Break2Polarity = TIM_BREAK2POLARITY_HIGH;
+  sBreakDeadTimeConfig.Break2Filter = 0;
   sBreakDeadTimeConfig.AutomaticOutput = TIM_AUTOMATICOUTPUT_DISABLE;
-  if (HAL_TIMEx_ConfigBreakDeadTime(&htim16, &sBreakDeadTimeConfig) != HAL_OK)
+  if (HAL_TIMEx_ConfigBreakDeadTime(&htim1, &sBreakDeadTimeConfig) != HAL_OK)
   {
     Error_Handler();
   }
-  /* USER CODE BEGIN TIM16_Init 2 */
+  /* USER CODE BEGIN TIM1_Init 2 */
 
-  /* USER CODE END TIM16_Init 2 */
+  /* USER CODE END TIM1_Init 2 */
 
 }
 
@@ -376,41 +394,11 @@ static void MX_GPIO_Init(void)
 }
 
 /* USER CODE BEGIN 4 */
-/*
-void LedTaskProc(void *argument)
-{
 
-	while(true)
-	{
-		while(!go) osDelay(1);
-
-		  for(int i=0; i < 10; i++)
-		  {
-			  HAL_GPIO_TogglePin(LD3_GPIO_Port, LD3_Pin);
-			  // osDelay(1);
-
-			  // take semaphore
-			  osSemaphoreAcquire(ledSemHandle, osWaitForever);
-
-			  // start timer
-			  HAL_TIM_Base_Start_IT(&htim6);
-
-			  // wait for semaphore (released by
-			  osSemaphoreAcquire(ledSemHandle, osWaitForever);
-		  }
-
-		  go = false;
-	}
-
-
-  // osThreadExit();
-
-}
-*/
 
 void HAL_TIM_OC_DelayElapsedCallback (TIM_HandleTypeDef * htim)
 {
-	if (htim == &htim16)
+	if (htim == &htim1)
 	{
 
 
@@ -420,12 +408,12 @@ void HAL_TIM_OC_DelayElapsedCallback (TIM_HandleTypeDef * htim)
 
 		if (pulses_remaining == 0)
 		{
-			HAL_TIM_OC_Stop_IT(&htim16, TIM_CHANNEL_1);
+			HAL_TIM_OC_Stop_IT(&htim1, TIM_CHANNEL_1);
 			return;
 		}
 
-		__HAL_TIM_SET_COMPARE(&htim16, TIM_CHANNEL_1,
-			__HAL_TIM_GET_COMPARE(&htim16, TIM_CHANNEL_1) + pulse_width);
+		__HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_1,
+			__HAL_TIM_GET_COMPARE(&htim1, TIM_CHANNEL_1) + pulse_width);
 
 	}
 }
@@ -445,21 +433,15 @@ void StartDefaultTask(void *argument)
   /* Infinite loop */
   for(;;)
   {
-	  // HAL_GPIO_TogglePin(LD3_GPIO_Port, LD3_Pin);
-//	  ledTaskHandle = osThreadNew(LedTaskProc, NULL, &defaultTask_attributes);
 
-	  pulses_remaining = 2 * 5;
-	  // TIM6->ARR = 10 - 1;
-	  HAL_TIM_OC_Start_IT(&htim16, TIM_CHANNEL_1);
-	  //  __HAL_TIM_SET_COUNTER(&htim2, 0);
+	  pulses_remaining = 2 * 6;
+	  HAL_TIM_OC_Start_IT(&htim1, TIM_CHANNEL_1);
 
-	  //  HAL_TIM_PWM_Start(&htim2, TIM_CHANNEL_1);
+	  osDelay(200);
 
-	  osDelay(3000);
+// 	  pulse_width += 5;
+//	  __HAL_TIM_SET_COMPARE(&htim16, TIM_CHANNEL_1, pulse_width - 1);
 
-	  pulse_width += 5;
-	  __HAL_TIM_SET_COMPARE(&htim16, TIM_CHANNEL_1, pulse_width - 1);
-	  // go = true;
 
   }
   /* USER CODE END 5 */
